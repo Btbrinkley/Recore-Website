@@ -94,9 +94,9 @@ body {
   width: 7px; height: 14px; border: solid #1c2125; border-width: 0 3px 3px 0;
   -webkit-transform: rotate(45deg); transform: rotate(45deg);
 }
-.addrow { display: table; width: 100%; margin-top: 12px; }
-.addrow .cell { display: table-cell; vertical-align: middle; }
-.addrow .cell.btn { width: 1%; padding-left: 10px; white-space: nowrap; }
+.addrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 12px; }
+.addrow .cell { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+.addrow .cell.btn { -webkit-flex: 0 0 auto; flex: 0 0 auto; padding-left: 10px; }
 input[type=text], textarea {
   width: 100%;
   background: #1c2125; color: #eef1f2;
@@ -129,32 +129,26 @@ button:focus, input:focus, textarea:focus { outline: 3px solid #f2b544; outline-
   word-wrap: break-word; overflow-wrap: break-word;
 }
 
-/* Fridge-size screen */
-@media (min-width: 700px) {
-  body { padding: 32px; font-size: 22px; }
-  .clock { padding: 24px 8px 36px 8px; }
-  .time { font-size: 190px; letter-spacing: -6px; }
-  .time .ampm { font-size: 56px; margin-left: 16px; }
-  .date { font-size: 40px; margin-top: 14px; }
-  .card { padding: 30px; margin-bottom: 26px; border-radius: 20px; }
-  .label { font-size: 19px; margin-bottom: 18px; }
-  .now .temp { font-size: 120px; margin-right: 28px; }
-  .now .desc { font-size: 38px; padding-top: 14px; }
-  .now .place { font-size: 24px; }
-  .day .dn { font-size: 21px; }
-  .day .hi { font-size: 40px; }
-  .day .lo { font-size: 24px; }
-  .day .dd { font-size: 20px; }
-  .note { font-size: 22px; }
-  .todo button.item { font-size: 34px; padding: 22px 6px 22px 66px; }
-  .todo button.item:before { width: 38px; height: 38px; margin-top: -20px; border-width: 3px; border-radius: 9px; }
-  .todo li.done button.item:after { left: 18px; margin-top: -15px; width: 10px; height: 21px; border-width: 0 4px 4px 0; }
-  input[type=text], textarea { font-size: 28px; padding: 18px 20px; }
-  textarea { min-height: 230px; }
-  .btn-main, .btn-plain { font-size: 26px; padding: 18px 28px; }
-  .checks li { font-size: 22px; padding-left: 34px; }
-  .checks li:before { top: 16px; width: 16px; height: 16px; border-radius: 8px; }
-  .ua { font-size: 18px; }
+/* Fridge screen: the Family Hub browser reports 540 px wide */
+@media (min-width: 500px) {
+  body { padding: 22px; font-size: 20px; }
+  .clock { padding: 14px 6px 24px 6px; }
+  .time { font-size: 112px; letter-spacing: -3px; }
+  .time .ampm { font-size: 36px; margin-left: 10px; }
+  .date { font-size: 28px; margin-top: 10px; }
+  .card { padding: 22px; margin-bottom: 18px; }
+  .label { font-size: 15px; margin-bottom: 14px; }
+  .now .temp { font-size: 78px; margin-right: 20px; }
+  .now .desc { font-size: 28px; padding-top: 8px; }
+  .now .place { font-size: 18px; }
+  .day .hi { font-size: 28px; }
+  .day .lo { font-size: 18px; }
+  .day .dd { font-size: 15px; }
+  .todo button.item { font-size: 26px; padding: 16px 4px 16px 52px; }
+  .todo button.item:before { width: 30px; height: 30px; margin-top: -16px; }
+  .todo li.done button.item:after { left: 15px; margin-top: -12px; width: 8px; height: 16px; }
+  input[type=text], textarea { font-size: 22px; }
+  .btn-main, .btn-plain { font-size: 20px; }
 }
 </style>
 </head>
@@ -189,7 +183,7 @@ button:focus, input:focus, textarea:focus { outline: 3px solid #f2b544; outline-
 
   <div class="card">
     <p class="label">Fridge check</p>
-    <p class="note">What this browser can do. Send a photo of this box and the page can be tuned to fit.</p>
+    <p class="note">What this browser can do.</p>
     <ul class="checks" id="checks"></ul>
     <div class="ua" id="ua"></div>
   </div>
