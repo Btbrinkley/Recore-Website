@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Brinkley Fridge Dashboard</title>
+<style>
+/*
+  Design plan (single theme on purpose: it lives on a black stainless fridge door).
+  Written for an old Tizen browser: no CSS variables, no grid, no gap, ES5 script only.
+
+  graphite  #1c2125  page background
+  panel     #283037  cards
+  line      #3a444d  rules and borders
+  text      #eef1f2  main text
+  muted     #9aa7b1  labels and secondary text
+  amber     #f2b544  accent (the one warm light on the door)
+  green     #74d39b  done / working
+  red       #f08a7b  not working
+
+  Type: system sans, heavy numerals for the clock. Layout: one tall column for a
+  1080 x 1920 portrait screen, same column shrunk for a phone.
+*/
+* { -webkit-box-sizing: border-box; box-sizing: border-box; }
+html { background: #1c2125; }
+body {
+  margin: 0;
+  padding: 16px;
+  background: #1c2125;
+  color: #eef1f2;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, sans-serif;
+  font-size: 18px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+
+/* Clock */
+.clock { padding: 12px 4px 20px 4px; }
+.time { font-size: 76px; font-weight: 700; line-height: 1; letter-spacing: -2px; }
+.time .ampm { font-size: 26px; font-weight: 600; letter-spacing: 0; color: #f2b544; margin-left: 8px; }
+.date { font-size: 22px; color: #9aa7b1; margin-top: 8px; }
+
+/* Cards */
+.card {
+  background: #283037;
+  border: 1px solid #3a444d;
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.label {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #9aa7b1;
+  margin: 0 0 12px 0;
+}
+
+/* Weather */
+.now { overflow: hidden; }
+.now .temp { float: left; font-size: 60px; font-weight: 700; line-height: 1; margin-right: 16px; }
+.now .desc { font-size: 22px; padding-top: 6px; }
+.now .place { color: #9aa7b1; font-size: 16px; }
+.days { display: table; width: 100%; table-layout: fixed; margin-top: 16px; border-top: 1px solid #3a444d; }
+.day { display: table-cell; text-align: center; padding-top: 12px; }
+.day .dn { font-size: 15px; font-weight: 700; color: #9aa7b1; text-transform: uppercase; letter-spacing: 1px; }
+.day .hi { font-size: 24px; font-weight: 700; }
+.day .lo { font-size: 16px; color: #9aa7b1; }
+.day .dd { font-size: 14px; color: #9aa7b1; }
+.note { color: #9aa7b1; font-size: 16px; }
+
+/* To-do */
+.todo { list-style: none; margin: 0; padding: 0; }
+.todo li { border-top: 1px solid #3a444d; }
+.todo li:first-child { border-top: 0; }
+.todo button.item {
+  display: block; width: 100%;
+  background: none; border: 0; color: #eef1f2;
+  font: inherit; font-size: 22px; text-align: left;
+  padding: 14px 4px 14px 46px;
+  position: relative; cursor: pointer;
+}
+.todo button.item:before {
+  content: ""; position: absolute; left: 4px; top: 50%; margin-top: -14px;
+  width: 26px; height: 26px; border: 2px solid #9aa7b1; border-radius: 7px;
+}
+.todo li.done button.item { color: #9aa7b1; text-decoration: line-through; }
+.todo li.done button.item:before { background: #74d39b; border-color: #74d39b; }
+.todo li.done button.item:after {
+  content: ""; position: absolute; left: 13px; top: 50%; margin-top: -10px;
+  width: 7px; height: 14px; border: solid #1c2125; border-width: 0 3px 3px 0;
+  -webkit-transform: rotate(45deg); transform: rotate(45deg);
+}
+.addrow { display: table; width: 100%; margin-top: 12px; }
+.addrow .cell { display: table-cell; vertical-align: middle; }
+.addrow .cell.btn { width: 1%; padding-left: 10px; white-space: nowrap; }
+input[type=text], textarea {
+  width: 100%;
+  background: #1c2125; color: #eef1f2;
+  border: 1px solid #3a444d; border-radius: 10px;
+  font: inherit; font-size: 20px; padding: 12px 14px;
+  -webkit-appearance: none;
+}
+textarea { min-height: 150px; resize: vertical; display: block; }
+.btn-main, .btn-plain {
+  font: inherit; font-size: 18px; font-weight: 700;
+  border-radius: 10px; padding: 12px 18px; cursor: pointer;
+}
+.btn-main { background: #f2b544; color: #1c2125; border: 1px solid #f2b544; }
+.btn-plain { background: none; color: #9aa7b1; border: 1px solid #3a444d; margin-top: 12px; }
+button:focus, input:focus, textarea:focus { outline: 3px solid #f2b544; outline-offset: 2px; }
+
+/* Fridge check */
+.checks { margin: 0; padding: 0; list-style: none; }
+.checks li { padding: 6px 0 6px 26px; position: relative; font-size: 17px; }
+.checks li:before {
+  content: ""; position: absolute; left: 2px; top: 13px;
+  width: 12px; height: 12px; border-radius: 6px; background: #9aa7b1;
+}
+.checks li.ok:before { background: #74d39b; }
+.checks li.bad:before { background: #f08a7b; }
+.checks .state { color: #9aa7b1; }
+.ua {
+  margin-top: 12px; padding: 12px; background: #1c2125; border-radius: 10px;
+  font-family: Menlo, Consolas, monospace; font-size: 14px; color: #9aa7b1;
+  word-wrap: break-word; overflow-wrap: break-word;
+}
+
+/* Fridge-size screen */
+@media (min-width: 700px) {
+  body { padding: 32px; font-size: 22px; }
+  .clock { padding: 24px 8px 36px 8px; }
+  .time { font-size: 190px; letter-spacing: -6px; }
+  .time .ampm { font-size: 56px; margin-left: 16px; }
+  .date { font-size: 40px; margin-top: 14px; }
+  .card { padding: 30px; margin-bottom: 26px; border-radius: 20px; }
+  .label { font-size: 19px; margin-bottom: 18px; }
+  .now .temp { font-size: 120px; margin-right: 28px; }
+  .now .desc { font-size: 38px; padding-top: 14px; }
+  .now .place { font-size: 24px; }
+  .day .dn { font-size: 21px; }
+  .day .hi { font-size: 40px; }
+  .day .lo { font-size: 24px; }
+  .day .dd { font-size: 20px; }
+  .note { font-size: 22px; }
+  .todo button.item { font-size: 34px; padding: 22px 6px 22px 66px; }
+  .todo button.item:before { width: 38px; height: 38px; margin-top: -20px; border-width: 3px; border-radius: 9px; }
+  .todo li.done button.item:after { left: 18px; margin-top: -15px; width: 10px; height: 21px; border-width: 0 4px 4px 0; }
+  input[type=text], textarea { font-size: 28px; padding: 18px 20px; }
+  textarea { min-height: 230px; }
+  .btn-main, .btn-plain { font-size: 26px; padding: 18px 28px; }
+  .checks li { font-size: 22px; padding-left: 34px; }
+  .checks li:before { top: 16px; width: 16px; height: 16px; border-radius: 8px; }
+  .ua { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="clock">
+    <div class="time"><span id="time">--:--</span><span class="ampm" id="ampm"></span></div>
+    <div class="date" id="date">&nbsp;</div>
+  </div>
+
+  <div class="card">
+    <p class="label">Weather</p>
+    <div id="weather"><p class="note">Checking the weather.</p></div>
+  </div>
+
+  <div class="card">
+    <p class="label" id="todo-title">Brinkley's list</p>
+    <ul class="todo" id="todo"></ul>
+    <form id="add-form" class="addrow" action="#">
+      <div class="cell"><input type="text" id="add-text" placeholder="Add a job" autocomplete="off"></div>
+      <div class="cell btn"><button type="submit" class="btn-main" id="add-btn">Add</button></div>
+    </form>
+    <button type="button" class="btn-plain" id="clear-done">Remove finished jobs</button>
+  </div>
+
+  <div class="card">
+    <p class="label">Memo</p>
+    <textarea id="memo" placeholder="Leave a note for the family"></textarea>
+    <p class="note" id="memo-state">&nbsp;</p>
+  </div>
+
+  <div class="card">
+    <p class="label">Fridge check</p>
+    <p class="note">What this browser can do. Send a photo of this box and the page can be tuned to fit.</p>
+    <ul class="checks" id="checks"></ul>
+    <div class="ua" id="ua"></div>
+  </div>
+
+</div>
+
+<script>
+/* ES5 only, on purpose. Change the settings here. */
+var CONFIG = {
+  place: 'Camilla, GA',
+  latitude: 31.2313,
+  longitude: -84.2105,
+  timezone: 'America/New_York',
+  starterJobs: ['Cut woods', 'Fix mower']
+};
+
+var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December'];
+
+function byId(id) { return document.getElementById(id); }
+function setText(el, text) { el.textContent = text; }
+function make(tag, cls, text) {
+  var el = document.createElement(tag);
+  if (cls) { el.className = cls; }
+  if (text !== undefined) { setText(el, text); }
+  return el;
+}
+
+/* Storage that never throws */
+function load(key, fallback) {
+  try {
+    var raw = window.localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch (e) { return fallback; }
+}
+function save(key, value) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) { return false; }
+}
+
+/* Clock */
+function tick() {
+  var d = new Date();
+  var h = d.getHours();
+  var m = d.getMinutes();
+  var h12 = h % 12;
+  if (h12 === 0) { h12 = 12; }
+  setText(byId('time'), h12 + ':' + (m < 10 ? '0' + m : m));
+  setText(byId('ampm'), h < 12 ? 'AM' : 'PM');
+  setText(byId('date'), DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate());
+}
+tick();
+setInterval(tick, 5000);
+
+/* Weather from Open-Meteo (free, no key) */
+function skyWords(code) {
+  if (code === 0) { return 'Clear'; }
+  if (code <= 2) { return 'Partly cloudy'; }
+  if (code === 3) { return 'Cloudy'; }
+  if (code <= 48) { return 'Fog'; }
+  if (code <= 57) { return 'Drizzle'; }
+  if (code <= 67) { return 'Rain'; }
+  if (code <= 77) { return 'Snow'; }
+  if (code <= 82) { return 'Showers'; }
+  if (code <= 86) { return 'Snow showers'; }
+  return 'Storms';
+}
+function weatherFailed() {
+  var box = byId('weather');
+  box.innerHTML = '';
+  box.appendChild(make('p', 'note',
+    'Weather could not load here. It needs the page hosted on your own site, with internet on the fridge.'));
+}
+function showWeather(data) {
+  var box = byId('weather');
+  var cw = data.current_weather;
+  var daily = data.daily;
+  if (!cw || !daily || !daily.time) { weatherFailed(); return; }
+  box.innerHTML = '';
+
+  var now = make('div', 'now');
+  now.appendChild(make('div', 'temp', Math.round(cw.temperature) + '°'));
+  now.appendChild(make('div', 'desc', skyWords(cw.weathercode)));
+  now.appendChild(make('div', 'place', CONFIG.place));
+  box.appendChild(now);
+
+  var row = make('div', 'days');
+  var i, parts, dt, cell;
+  for (i = 0; i < daily.time.length && i < 4; i++) {
+    parts = daily.time[i].split('-');
+    dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    cell = make('div', 'day');
+    cell.appendChild(make('div', 'dn', i === 0 ? 'Today' : DAYS[dt.getDay()].substring(0, 3)));
+    cell.appendChild(make('div', 'hi', Math.round(daily.temperature_2m_max[i]) + '°'));
+    cell.appendChild(make('div', 'lo', Math.round(daily.temperature_2m_min[i]) + '°'));
+    cell.appendChild(make('div', 'dd', skyWords(daily.weathercode[i])));
+    row.appendChild(cell);
+  }
+  box.appendChild(row);
+}
+function getWeather() {
+  var url = 'https://api.open-meteo.com/v1/forecast' +
+    '?latitude=' + CONFIG.latitude + '&longitude=' + CONFIG.longitude +
+    '&current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min' +
+    '&temperature_unit=fahrenheit&forecast_days=4' +
+    '&timezone=' + encodeURIComponent(CONFIG.timezone);
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      if (xhr.status === 200) {
+        try { showWeather(JSON.parse(xhr.responseText)); }
+        catch (e) { weatherFailed(); }
+      } else { weatherFailed(); }
+    };
+    xhr.onerror = weatherFailed;
+    xhr.send();
+  } catch (e) { weatherFailed(); }
+}
+getWeather();
+setInterval(getWeather, 30 * 60 * 1000);
+
+/* To-do list */
+var jobs = load('fridge.jobs', null);
+if (!jobs || !jobs.length && jobs.length !== 0) {
+  jobs = [];
+  for (var s = 0; s < CONFIG.starterJobs.length; s++) {
+    jobs.push({ text: CONFIG.starterJobs[s], done: false });
+  }
+}
+function drawJobs() {
+  var list = byId('todo');
+  list.innerHTML = '';
+  if (jobs.length === 0) {
+    list.appendChild(make('li', '', '')).appendChild(make('p', 'note', 'Nothing on the list.'));
+    return;
+  }
+  for (var i = 0; i < jobs.length; i++) {
+    (function (index) {
+      var li = make('li', jobs[index].done ? 'done' : '');
+      var b = make('button', 'item', jobs[index].text);
+      b.type = 'button';
+      b.onclick = function () {
+        jobs[index].done = !jobs[index].done;
+        save('fridge.jobs', jobs);
+        drawJobs();
+      };
+      li.appendChild(b);
+      list.appendChild(li);
+    })(i);
+  }
+}
+drawJobs();
+byId('add-form').onsubmit = function (ev) {
+  if (ev && ev.preventDefault) { ev.preventDefault(); }
+  var input = byId('add-text');
+  var text = input.value.replace(/^\s+|\s+$/g, '');
+  if (text) {
+    jobs.push({ text: text, done: false });
+    save('fridge.jobs', jobs);
+    input.value = '';
+    drawJobs();
+  }
+  return false;
+};
+byId('clear-done').onclick = function () {
+  var keep = [];
+  for (var i = 0; i < jobs.length; i++) { if (!jobs[i].done) { keep.push(jobs[i]); } }
+  jobs = keep;
+  save('fridge.jobs', jobs);
+  drawJobs();
+};
+
+/* Memo */
+var memo = byId('memo');
+var memoTimer = null;
+memo.value = load('fridge.memo', '');
+memo.oninput = function () {
+  if (memoTimer) { clearTimeout(memoTimer); }
+  memoTimer = setTimeout(function () {
+    var ok = save('fridge.memo', memo.value);
+    setText(byId('memo-state'), ok ? 'Saved on this screen.' : 'This browser would not save the note.');
+  }, 600);
+};
+
+/* Fridge check */
+function addCheck(name, ok, detail) {
+  var li = make('li', ok ? 'ok' : 'bad', name + ' ');
+  li.appendChild(make('span', 'state', detail || (ok ? 'works' : 'missing')));
+  byId('checks').appendChild(li);
+}
+(function () {
+  var storageOk = false;
+  try {
+    window.localStorage.setItem('fridge.test', '1');
+    storageOk = window.localStorage.getItem('fridge.test') === '1';
+    window.localStorage.removeItem('fridge.test');
+  } catch (e) { storageOk = false; }
+
+  var probe = document.createElement('div').style;
+  var cssVars = !!(window.CSS && window.CSS.supports && window.CSS.supports('--a', '0'));
+  var grid = !!(window.CSS && window.CSS.supports && window.CSS.supports('display', 'grid'));
+  var flex = ('flex' in probe) || ('webkitFlex' in probe);
+
+  addCheck('Saving lists and notes', storageOk);
+  addCheck('Flexbox layout', flex);
+  addCheck('Grid layout', grid);
+  addCheck('CSS variables', cssVars);
+  addCheck('Modern JavaScript', typeof Promise !== 'undefined' && typeof Symbol !== 'undefined');
+  addCheck('fetch', typeof window.fetch === 'function');
+  addCheck('Touch input', ('ontouchstart' in window), ('ontouchstart' in window) ? 'works' : 'not reported');
+
+  var w = window.innerWidth || document.documentElement.clientWidth;
+  var h = window.innerHeight || document.documentElement.clientHeight;
+  setText(byId('ua'),
+    'Screen ' + w + ' x ' + h +
+    ' at ' + (window.devicePixelRatio || 1) + 'x | ' + navigator.userAgent);
+})();
+</script>
+</body>
+</html>
