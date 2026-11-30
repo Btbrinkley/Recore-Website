@@ -8,188 +8,190 @@
 <style>
 /*
   Design plan (single theme on purpose: it lives on a black stainless fridge door).
-  Written for an old Tizen browser: no CSS variables, no grid, no gap, ES5 script only.
+  Target: Samsung Family Hub, Tizen 3.0 browser, 540 x 824 CSS px. Everything fits
+  one screen with no page scrolling; only the job list scrolls inside its card.
+  No CSS variables, no grid, no gap (the fridge lacks them). ES5 script only.
 
   graphite  #1c2125  page background
   panel     #283037  cards
   line      #3a444d  rules and borders
   text      #eef1f2  main text
   muted     #9aa7b1  labels and secondary text
-  amber     #f2b544  accent (the one warm light on the door)
-  green     #74d39b  done / working
-  red       #f08a7b  not working
-
-  Type: system sans, heavy numerals for the clock. Layout: one tall column for a
-  1080 x 1920 portrait screen, same column shrunk for a phone.
+  amber     #f2b544  accent
+  green     #74d39b  done
 */
 * { -webkit-box-sizing: border-box; box-sizing: border-box; }
+html, body { height: 100%; }
 html { background: #1c2125; }
 body {
   margin: 0;
-  padding: 16px;
+  padding: 12px 14px;
   background: #1c2125;
   color: #eef1f2;
   font-family: "Helvetica Neue", Helvetica, Arial, "Segoe UI", Roboto, sans-serif;
-  font-size: 18px;
-  line-height: 1.4;
+  font-size: 16px;
+  line-height: 1.3;
   -webkit-text-size-adjust: 100%;
 }
-.wrap { max-width: 1080px; margin: 0 auto; }
+.wrap {
+  max-width: 640px; height: 100%; margin: 0 auto;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+}
+.fixed { -webkit-flex: 0 0 auto; flex: 0 0 auto; }
 
-/* Clock */
-.clock { padding: 12px 4px 20px 4px; }
-.time { font-size: 76px; font-weight: 700; line-height: 1; letter-spacing: -2px; }
-.time .ampm { font-size: 26px; font-weight: 600; letter-spacing: 0; color: #f2b544; margin-left: 8px; }
-.date { font-size: 22px; color: #9aa7b1; margin-top: 8px; }
+/* Top row: clock left, current weather right */
+.top { display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; padding: 0 4px 10px 4px; }
+.top .left { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+.top .right { -webkit-flex: 0 0 auto; flex: 0 0 auto; text-align: right; padding-left: 12px; }
+.time { font-size: 58px; font-weight: 700; line-height: 1; letter-spacing: -2px; }
+.time .ampm { font-size: 20px; font-weight: 600; letter-spacing: 0; color: #f2b544; margin-left: 6px; }
+.date { font-size: 17px; color: #9aa7b1; margin-top: 4px; }
+.nowtemp { font-size: 40px; font-weight: 700; line-height: 1; }
+.nowdesc { font-size: 15px; margin-top: 4px; }
+.nowplace { font-size: 13px; color: #9aa7b1; }
 
 /* Cards */
 .card {
   background: #283037;
   border: 1px solid #3a444d;
-  border-radius: 14px;
-  padding: 18px;
-  margin-bottom: 16px;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
 }
 .label {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: #9aa7b1;
-  margin: 0 0 12px 0;
+  font-size: 12px; font-weight: 700; letter-spacing: 1.4px;
+  text-transform: uppercase; color: #9aa7b1; margin: 0;
 }
+.note { color: #9aa7b1; font-size: 14px; margin: 0; }
 
-/* Weather */
-.now { overflow: hidden; }
-.now .temp { float: left; font-size: 60px; font-weight: 700; line-height: 1; margin-right: 16px; }
-.now .desc { font-size: 22px; padding-top: 6px; }
-.now .place { color: #9aa7b1; font-size: 16px; }
-.days { display: table; width: 100%; table-layout: fixed; margin-top: 16px; border-top: 1px solid #3a444d; }
-.day { display: table-cell; text-align: center; padding-top: 12px; }
-.day .dn { font-size: 15px; font-weight: 700; color: #9aa7b1; text-transform: uppercase; letter-spacing: 1px; }
-.day .hi { font-size: 24px; font-weight: 700; }
-.day .lo { font-size: 16px; color: #9aa7b1; }
-.day .dd { font-size: 14px; color: #9aa7b1; }
-.note { color: #9aa7b1; font-size: 16px; }
+/* Forecast strip */
+.days { display: table; width: 100%; table-layout: fixed; }
+.day { display: table-cell; text-align: center; border-left: 1px solid #3a444d; padding: 0 2px; }
+.day:first-child { border-left: 0; }
+.day .dn { font-size: 12px; font-weight: 700; color: #9aa7b1; text-transform: uppercase; letter-spacing: 1px; }
+.day .hl { font-size: 17px; font-weight: 700; }
+.day .hl span { font-weight: 400; color: #9aa7b1; font-size: 14px; }
+.day .dd { font-size: 12px; color: #9aa7b1; }
 
-/* To-do */
-.todo { list-style: none; margin: 0; padding: 0; }
+/* Sentinel nodes */
+.sent { display: -webkit-flex; display: flex; overflow-x: auto; margin-top: 6px; }
+.node { -webkit-flex: 1 0 96px; flex: 1 0 96px; min-width: 0; padding: 0 10px; border-left: 1px solid #3a444d; }
+.node:first-child { border-left: 0; padding-left: 0; }
+.node .nn { font-size: 13px; color: #9aa7b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node .nv { font-size: 22px; font-weight: 700; line-height: 1.15; }
+.node .nv span { font-size: 13px; font-weight: 400; color: #9aa7b1; margin-left: 2px; }
+.bar { height: 6px; background: #1c2125; border-radius: 3px; overflow: hidden; margin: 4px 0; }
+.bar i { display: block; height: 100%; background: #74d39b; border-radius: 3px; }
+.node.low .bar i { background: #f2b544; }
+.node.crit .bar i { background: #f08a7b; }
+.node .ns { font-size: 12px; color: #9aa7b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node.low .ns { color: #f2b544; }
+.node.crit .ns { color: #f08a7b; }
+.node.off .nv, .node.off .bar { opacity: 0.45; }
+
+/* Job list: the one part that grows and scrolls */
+.listcard {
+  -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 120px;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+}
+.cardhead { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.cardhead .label { -webkit-flex: 1 1 auto; flex: 1 1 auto; }
+.linkbtn {
+  -webkit-flex: 0 0 auto; flex: 0 0 auto;
+  background: none; border: 0; color: #9aa7b1; font: inherit; font-size: 13px;
+  text-decoration: underline; padding: 6px 0 6px 12px; cursor: pointer;
+}
+.todo {
+  list-style: none; margin: 4px 0 0 0; padding: 0;
+  -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
 .todo li { border-top: 1px solid #3a444d; }
 .todo li:first-child { border-top: 0; }
 .todo button.item {
   display: block; width: 100%;
   background: none; border: 0; color: #eef1f2;
-  font: inherit; font-size: 22px; text-align: left;
-  padding: 14px 4px 14px 46px;
+  font: inherit; font-size: 18px; text-align: left;
+  padding: 9px 4px 9px 36px;
   position: relative; cursor: pointer;
 }
 .todo button.item:before {
-  content: ""; position: absolute; left: 4px; top: 50%; margin-top: -14px;
-  width: 26px; height: 26px; border: 2px solid #9aa7b1; border-radius: 7px;
+  content: ""; position: absolute; left: 4px; top: 50%; margin-top: -11px;
+  width: 20px; height: 20px; border: 2px solid #9aa7b1; border-radius: 6px;
 }
 .todo li.done button.item { color: #9aa7b1; text-decoration: line-through; }
 .todo li.done button.item:before { background: #74d39b; border-color: #74d39b; }
 .todo li.done button.item:after {
-  content: ""; position: absolute; left: 13px; top: 50%; margin-top: -10px;
-  width: 7px; height: 14px; border: solid #1c2125; border-width: 0 3px 3px 0;
+  content: ""; position: absolute; left: 11px; top: 50%; margin-top: -8px;
+  width: 6px; height: 11px; border: solid #1c2125; border-width: 0 3px 3px 0;
   -webkit-transform: rotate(45deg); transform: rotate(45deg);
 }
-.addrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 12px; }
+.addrow {
+  -webkit-flex: 0 0 auto; flex: 0 0 auto;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  margin-top: 8px;
+}
 .addrow .cell { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
-.addrow .cell.btn { -webkit-flex: 0 0 auto; flex: 0 0 auto; padding-left: 10px; }
+.addrow .cell.btn { -webkit-flex: 0 0 auto; flex: 0 0 auto; padding-left: 8px; }
 input[type=text], textarea {
   width: 100%;
   background: #1c2125; color: #eef1f2;
-  border: 1px solid #3a444d; border-radius: 10px;
-  font: inherit; font-size: 20px; padding: 12px 14px;
+  border: 1px solid #3a444d; border-radius: 8px;
+  font: inherit; font-size: 16px; padding: 8px 10px;
   -webkit-appearance: none;
 }
-textarea { min-height: 150px; resize: vertical; display: block; }
-.btn-main, .btn-plain {
-  font: inherit; font-size: 18px; font-weight: 700;
-  border-radius: 10px; padding: 12px 18px; cursor: pointer;
+textarea { height: 64px; resize: none; display: block; margin-top: 6px; }
+.btn-main {
+  font: inherit; font-size: 16px; font-weight: 700;
+  background: #f2b544; color: #1c2125; border: 1px solid #f2b544;
+  border-radius: 8px; padding: 8px 16px; cursor: pointer;
 }
-.btn-main { background: #f2b544; color: #1c2125; border: 1px solid #f2b544; }
-.btn-plain { background: none; color: #9aa7b1; border: 1px solid #3a444d; margin-top: 12px; }
-button:focus, input:focus, textarea:focus { outline: 3px solid #f2b544; outline-offset: 2px; }
+button:focus, input:focus, textarea:focus { outline: 2px solid #f2b544; outline-offset: 1px; }
+.memocard { margin-bottom: 0; }
 
-.fs-btn { float: right; margin-top: 0; }
-.clock { clear: none; }
-
-/* Fridge check */
-.checks { margin: 0; padding: 0; list-style: none; }
-.checks li { padding: 6px 0 6px 26px; position: relative; font-size: 17px; }
-.checks li:before {
-  content: ""; position: absolute; left: 2px; top: 13px;
-  width: 12px; height: 12px; border-radius: 6px; background: #9aa7b1;
-}
-.checks li.ok:before { background: #74d39b; }
-.checks li.bad:before { background: #f08a7b; }
-.checks .state { color: #9aa7b1; }
-.ua {
-  margin-top: 12px; padding: 12px; background: #1c2125; border-radius: 10px;
-  font-family: Menlo, Consolas, monospace; font-size: 14px; color: #9aa7b1;
-  word-wrap: break-word; overflow-wrap: break-word;
-}
-
-/* Fridge screen: the Family Hub browser reports 540 px wide */
-@media (min-width: 500px) {
-  body { padding: 22px; font-size: 20px; }
-  .clock { padding: 14px 6px 24px 6px; }
-  .time { font-size: 112px; letter-spacing: -3px; }
-  .time .ampm { font-size: 36px; margin-left: 10px; }
-  .date { font-size: 28px; margin-top: 10px; }
-  .card { padding: 22px; margin-bottom: 18px; }
-  .label { font-size: 15px; margin-bottom: 14px; }
-  .now .temp { font-size: 78px; margin-right: 20px; }
-  .now .desc { font-size: 28px; padding-top: 8px; }
-  .now .place { font-size: 18px; }
-  .day .hi { font-size: 28px; }
-  .day .lo { font-size: 18px; }
-  .day .dd { font-size: 15px; }
-  .todo button.item { font-size: 26px; padding: 16px 4px 16px 52px; }
-  .todo button.item:before { width: 30px; height: 30px; margin-top: -16px; }
-  .todo li.done button.item:after { left: 15px; margin-top: -12px; width: 8px; height: 16px; }
-  input[type=text], textarea { font-size: 22px; }
-  .btn-main, .btn-plain { font-size: 20px; }
+/* Small phones */
+@media (max-width: 420px) {
+  .time { font-size: 46px; }
+  .nowtemp { font-size: 32px; }
+  .day .dd { display: none; }
 }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <button type="button" class="btn-plain fs-btn" id="fs-btn">Full screen</button>
-  <div class="clock">
-    <div class="time"><span id="time">--:--</span><span class="ampm" id="ampm"></span></div>
-    <div class="date" id="date">&nbsp;</div>
+  <div class="top fixed">
+    <div class="left">
+      <div class="time"><span id="time">--:--</span><span class="ampm" id="ampm"></span></div>
+      <div class="date" id="date">&nbsp;</div>
+    </div>
+    <div class="right" id="now"></div>
   </div>
 
-  <div class="card">
-    <p class="label">Weather</p>
-    <div id="weather"><p class="note">Checking the weather.</p></div>
+  <div class="card fixed" id="forecast"><p class="note">Checking the weather.</p></div>
+
+  <div class="card fixed">
+    <p class="label">Sentinel</p>
+    <div id="sentinel"><p class="note">Checking the nodes.</p></div>
   </div>
 
-  <div class="card">
-    <p class="label" id="todo-title">Brinkley's list</p>
+  <div class="card listcard">
+    <div class="cardhead">
+      <p class="label">Brinkley's list</p>
+      <button type="button" class="linkbtn" id="clear-done">Remove finished</button>
+    </div>
     <ul class="todo" id="todo"></ul>
     <form id="add-form" class="addrow" action="#">
       <div class="cell"><input type="text" id="add-text" placeholder="Add a job" autocomplete="off"></div>
       <div class="cell btn"><button type="submit" class="btn-main" id="add-btn">Add</button></div>
     </form>
-    <button type="button" class="btn-plain" id="clear-done">Remove finished jobs</button>
   </div>
 
-  <div class="card">
+  <div class="card memocard fixed">
     <p class="label">Memo</p>
     <textarea id="memo" placeholder="Leave a note for the family"></textarea>
-    <p class="note" id="memo-state">&nbsp;</p>
-  </div>
-
-  <div class="card">
-    <p class="label">Fridge check</p>
-    <p class="note">What this browser can do.</p>
-    <ul class="checks" id="checks"></ul>
-    <div class="ua" id="ua"></div>
   </div>
 
 </div>
@@ -257,33 +259,34 @@ function skyWords(code) {
   return 'Storms';
 }
 function weatherFailed() {
-  var box = byId('weather');
+  byId('now').innerHTML = '';
+  var box = byId('forecast');
   box.innerHTML = '';
-  box.appendChild(make('p', 'note',
-    'Weather could not load here. It needs the page hosted on your own site, with internet on the fridge.'));
+  box.appendChild(make('p', 'note', 'Weather could not load. Check the internet connection.'));
 }
 function showWeather(data) {
-  var box = byId('weather');
   var cw = data.current_weather;
   var daily = data.daily;
   if (!cw || !daily || !daily.time) { weatherFailed(); return; }
+
+  var now = byId('now');
+  now.innerHTML = '';
+  now.appendChild(make('div', 'nowtemp', Math.round(cw.temperature) + '°'));
+  now.appendChild(make('div', 'nowdesc', skyWords(cw.weathercode)));
+  now.appendChild(make('div', 'nowplace', CONFIG.place));
+
+  var box = byId('forecast');
   box.innerHTML = '';
-
-  var now = make('div', 'now');
-  now.appendChild(make('div', 'temp', Math.round(cw.temperature) + '°'));
-  now.appendChild(make('div', 'desc', skyWords(cw.weathercode)));
-  now.appendChild(make('div', 'place', CONFIG.place));
-  box.appendChild(now);
-
   var row = make('div', 'days');
-  var i, parts, dt, cell;
+  var i, parts, dt, cell, hl;
   for (i = 0; i < daily.time.length && i < 4; i++) {
     parts = daily.time[i].split('-');
     dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     cell = make('div', 'day');
     cell.appendChild(make('div', 'dn', i === 0 ? 'Today' : DAYS[dt.getDay()].substring(0, 3)));
-    cell.appendChild(make('div', 'hi', Math.round(daily.temperature_2m_max[i]) + '°'));
-    cell.appendChild(make('div', 'lo', Math.round(daily.temperature_2m_min[i]) + '°'));
+    hl = make('div', 'hl', Math.round(daily.temperature_2m_max[i]) + '° ');
+    hl.appendChild(make('span', '', Math.round(daily.temperature_2m_min[i]) + '°'));
+    cell.appendChild(hl);
     cell.appendChild(make('div', 'dd', skyWords(daily.weathercode[i])));
     row.appendChild(cell);
   }
@@ -312,9 +315,93 @@ function getWeather() {
 getWeather();
 setInterval(getWeather, 30 * 60 * 1000);
 
-/* To-do list */
+/* ReCore Sentinel: same read-only source the Control Center uses */
+var SENTINEL = {
+  url: 'https://us-central1-sentinel-74f28.cloudfunctions.net/dashboard/nodes',
+  siteId: 'Cotton',
+  hubId: 'Home',
+  offlineAfterMs: 300000
+};
+var PROFILES = [
+  { upTo: 8, min: 4.2, crit: 4.5, low: 4.75, full: 5.25 },
+  { upTo: 18, min: 10.5, crit: 11.8, low: 12.2, full: 12.7 },
+  { upTo: 99, min: 21, crit: 23, low: 24, full: 25.4 }
+];
+function ageWords(ms) {
+  var m = Math.round(ms / 60000);
+  if (m < 60) { return m + ' min'; }
+  var h = Math.round(m / 60);
+  if (h < 48) { return h + ' hr'; }
+  return Math.round(h / 24) + ' days';
+}
+function sentinelFailed() {
+  var box = byId('sentinel');
+  box.innerHTML = '';
+  box.appendChild(make('p', 'note', 'Sentinel readings could not load.'));
+}
+function showSentinel(data) {
+  var nodes = data && data.nodes ? data.nodes : [];
+  var box = byId('sentinel');
+  box.innerHTML = '';
+  var row = make('div', 'sent');
+  var shown = 0;
+  for (var i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    if (!n || !n.latest || typeof n.latest.voltage !== 'number') { continue; }
+    var v = n.latest.voltage;
+    var p = PROFILES[2];
+    for (var k = 0; k < PROFILES.length; k++) { if (v < PROFILES[k].upTo) { p = PROFILES[k]; break; } }
+    var seen = Date.parse(n.latest.recordedAt || n.lastSeenAt || '');
+    var age = isNaN(seen) ? null : (new Date().getTime() - seen);
+    var offline = age === null || age > SENTINEL.offlineAfterMs;
+    var level = v < p.crit ? 'crit' : (v < p.low ? 'low' : '');
+    var words = v < p.crit ? 'Critical' : (v < p.low ? 'Low' : 'Good');
+    if (offline) { words = age === null ? 'Offline' : 'Offline ' + ageWords(age); }
+    else if (typeof n.latest.temperatureF === 'number') {
+      words += ' \u00B7 ' + Math.round(n.latest.temperatureF) + '\u00B0';
+    }
+    var pct = Math.max(0, Math.min(100, Math.round((v - p.min) / (p.full - p.min) * 100)));
+
+    var cell = make('div', 'node' + (level ? ' ' + level : '') + (offline ? ' off' : ''));
+    cell.appendChild(make('div', 'nn', n.assetName || n.displayName || n.nodeId));
+    var nv = make('div', 'nv', v.toFixed(2));
+    nv.appendChild(make('span', '', 'V'));
+    cell.appendChild(nv);
+    var bar = make('div', 'bar');
+    var fill = make('i');
+    fill.style.width = pct + '%';
+    bar.appendChild(fill);
+    cell.appendChild(bar);
+    cell.appendChild(make('div', 'ns', words));
+    row.appendChild(cell);
+    shown++;
+  }
+  if (shown === 0) { box.appendChild(make('p', 'note', 'No node readings yet.')); return; }
+  box.appendChild(row);
+}
+function getSentinel() {
+  var url = SENTINEL.url + '?siteId=' + encodeURIComponent(SENTINEL.siteId) +
+    '&hubId=' + encodeURIComponent(SENTINEL.hubId);
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      if (xhr.status === 200) {
+        try { showSentinel(JSON.parse(xhr.responseText)); }
+        catch (e) { sentinelFailed(); }
+      } else { sentinelFailed(); }
+    };
+    xhr.onerror = sentinelFailed;
+    xhr.send();
+  } catch (e) { sentinelFailed(); }
+}
+getSentinel();
+setInterval(getSentinel, 60 * 1000);
+
+/* Job list */
 var jobs = load('fridge.jobs', null);
-if (!jobs || !jobs.length && jobs.length !== 0) {
+if (!jobs || typeof jobs.length !== 'number') {
   jobs = [];
   for (var s = 0; s < CONFIG.starterJobs.length; s++) {
     jobs.push({ text: CONFIG.starterJobs[s], done: false });
@@ -324,7 +411,9 @@ function drawJobs() {
   var list = byId('todo');
   list.innerHTML = '';
   if (jobs.length === 0) {
-    list.appendChild(make('li', '', '')).appendChild(make('p', 'note', 'Nothing on the list.'));
+    var empty = make('li');
+    empty.appendChild(make('p', 'note', 'Nothing on the list.'));
+    list.appendChild(empty);
     return;
   }
   for (var i = 0; i < jobs.length; i++) {
@@ -352,6 +441,7 @@ byId('add-form').onsubmit = function (ev) {
     save('fridge.jobs', jobs);
     input.value = '';
     drawJobs();
+    byId('todo').scrollTop = byId('todo').scrollHeight;
   }
   return false;
 };
@@ -369,83 +459,8 @@ var memoTimer = null;
 memo.value = load('fridge.memo', '');
 memo.oninput = function () {
   if (memoTimer) { clearTimeout(memoTimer); }
-  memoTimer = setTimeout(function () {
-    var ok = save('fridge.memo', memo.value);
-    setText(byId('memo-state'), ok ? 'Saved on this screen.' : 'This browser would not save the note.');
-  }, 600);
+  memoTimer = setTimeout(function () { save('fridge.memo', memo.value); }, 600);
 };
-
-/* Full screen: hides the browser bars where the browser allows it.
-   Once turned on, the next tap after the screen wakes turns it back on. */
-var fsRoot = document.documentElement;
-var fsEnter = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen || fsRoot.webkitRequestFullScreen;
-var fsExit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
-function fsActive() {
-  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitIsFullScreen);
-}
-function fsGo() {
-  try {
-    var r = fsEnter.call(fsRoot);
-    if (r && r['catch']) { r['catch'](function () {}); }
-  } catch (e) {}
-}
-function fsLabel() {
-  setText(byId('fs-btn'), fsActive() ? 'Exit full screen' : 'Full screen');
-}
-if (!fsEnter) {
-  byId('fs-btn').style.display = 'none';
-} else {
-  byId('fs-btn').onclick = function (ev) {
-    if (ev && ev.stopPropagation) { ev.stopPropagation(); }
-    if (fsActive()) {
-      save('fridge.fs', false);
-      try { fsExit.call(document); } catch (e) {}
-    } else {
-      save('fridge.fs', true);
-      fsGo();
-    }
-  };
-  document.addEventListener('click', function () {
-    if (load('fridge.fs', false) && !fsActive()) { fsGo(); }
-  }, false);
-  document.addEventListener('fullscreenchange', fsLabel, false);
-  document.addEventListener('webkitfullscreenchange', fsLabel, false);
-}
-
-/* Fridge check */
-function addCheck(name, ok, detail) {
-  var li = make('li', ok ? 'ok' : 'bad', name + ' ');
-  li.appendChild(make('span', 'state', detail || (ok ? 'works' : 'missing')));
-  byId('checks').appendChild(li);
-}
-(function () {
-  var storageOk = false;
-  try {
-    window.localStorage.setItem('fridge.test', '1');
-    storageOk = window.localStorage.getItem('fridge.test') === '1';
-    window.localStorage.removeItem('fridge.test');
-  } catch (e) { storageOk = false; }
-
-  var probe = document.createElement('div').style;
-  var cssVars = !!(window.CSS && window.CSS.supports && window.CSS.supports('--a', '0'));
-  var grid = !!(window.CSS && window.CSS.supports && window.CSS.supports('display', 'grid'));
-  var flex = ('flex' in probe) || ('webkitFlex' in probe);
-
-  addCheck('Saving lists and notes', storageOk);
-  addCheck('Flexbox layout', flex);
-  addCheck('Grid layout', grid);
-  addCheck('CSS variables', cssVars);
-  addCheck('Modern JavaScript', typeof Promise !== 'undefined' && typeof Symbol !== 'undefined');
-  addCheck('Full screen button', !!fsEnter);
-  addCheck('fetch', typeof window.fetch === 'function');
-  addCheck('Touch input', ('ontouchstart' in window), ('ontouchstart' in window) ? 'works' : 'not reported');
-
-  var w = window.innerWidth || document.documentElement.clientWidth;
-  var h = window.innerHeight || document.documentElement.clientHeight;
-  setText(byId('ua'),
-    'Screen ' + w + ' x ' + h +
-    ' at ' + (window.devicePixelRatio || 1) + 'x | ' + navigator.userAgent);
-})();
 </script>
 </body>
 </html>
