@@ -74,25 +74,29 @@ body {
 .day .hl span { font-weight: 400; color: #9aa7b1; font-size: 14px; }
 .day .dd { font-size: 12px; color: #9aa7b1; }
 
-/* Sentinel nodes */
-.sent { display: -webkit-flex; display: flex; overflow-x: auto; margin-top: 6px; }
-.node { -webkit-flex: 1 0 96px; flex: 1 0 96px; min-width: 0; padding: 0 10px; border-left: 1px solid #3a444d; }
-.node:first-child { border-left: 0; padding-left: 0; }
-.node .nn { font-size: 13px; color: #9aa7b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.node .nv { font-size: 22px; font-weight: 700; line-height: 1.15; }
-.node .nv span { font-size: 13px; font-weight: 400; color: #9aa7b1; margin-left: 2px; }
-.bar { height: 6px; background: #1c2125; border-radius: 3px; overflow: hidden; margin: 4px 0; }
-.bar i { display: block; height: 100%; background: #74d39b; border-radius: 3px; }
-.node.low .bar i { background: #f2b544; }
-.node.crit .bar i { background: #f08a7b; }
-.node .ns { font-size: 12px; color: #9aa7b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.node.low .ns { color: #f2b544; }
-.node.crit .ns { color: #f08a7b; }
-.node.off .nv, .node.off .bar { opacity: 0.45; }
+/* Sentinel dial gauges, matching the ReCore Control Center */
+.sent { display: -webkit-flex; display: flex; overflow-x: auto; margin-top: 4px; }
+.node { -webkit-flex: 1 0 104px; flex: 1 0 104px; min-width: 0; padding: 0 4px; text-align: center; }
+.dial { position: relative; width: 92px; height: 92px; margin: 0 auto; }
+.dial svg { width: 92px; height: 92px; display: block; }
+.node.late .dial svg { opacity: 0.55; }
+.node.off .dial { opacity: 0.75; }
+.face { position: absolute; left: 0; right: 0; top: 27px; text-align: center; white-space: nowrap; }
+.gbig { font-size: 21px; font-weight: 800; line-height: 1; }
+.gbig.v { font-size: 17px; padding-top: 2px; }
+.gbig small { font-size: 11px; font-weight: 800; margin-left: 1px; }
+.glbl { font-size: 8px; font-weight: 800; letter-spacing: 1px; color: #9aa7b1; margin-top: 3px; }
+.glbl.chg { color: #4da3ff; }
+.glbl.hi { color: #ffb020; }
+.gvolt { font-size: 11px; font-weight: 700; margin-top: 2px; }
+.node .nn { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -6px; }
+.node .ns { font-size: 11px; color: #9aa7b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node .ns.low { color: #ffb020; }
+.node .ns.crit { color: #ff5964; }
 
 /* Job list: the one part that grows and scrolls */
 .listcard {
-  -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 120px;
+  -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 110px;
   display: -webkit-flex; display: flex;
   -webkit-flex-direction: column; flex-direction: column;
 }
@@ -113,19 +117,19 @@ body {
 .todo button.item {
   display: block; width: 100%;
   background: none; border: 0; color: #eef1f2;
-  font: inherit; font-size: 18px; text-align: left;
-  padding: 9px 4px 9px 36px;
+  font: inherit; font-size: 15px; text-align: left;
+  padding: 6px 4px 6px 30px;
   position: relative; cursor: pointer;
 }
 .todo button.item:before {
-  content: ""; position: absolute; left: 4px; top: 50%; margin-top: -11px;
-  width: 20px; height: 20px; border: 2px solid #9aa7b1; border-radius: 6px;
+  content: ""; position: absolute; left: 4px; top: 50%; margin-top: -9px;
+  width: 17px; height: 17px; border: 2px solid #9aa7b1; border-radius: 5px;
 }
 .todo li.done button.item { color: #9aa7b1; text-decoration: line-through; }
 .todo li.done button.item:before { background: #74d39b; border-color: #74d39b; }
 .todo li.done button.item:after {
-  content: ""; position: absolute; left: 11px; top: 50%; margin-top: -8px;
-  width: 6px; height: 11px; border: solid #1c2125; border-width: 0 3px 3px 0;
+  content: ""; position: absolute; left: 10px; top: 50%; margin-top: -7px;
+  width: 5px; height: 10px; border: solid #1c2125; border-width: 0 3px 3px 0;
   -webkit-transform: rotate(45deg); transform: rotate(45deg);
 }
 .addrow {
@@ -315,29 +319,80 @@ function getWeather() {
 getWeather();
 setInterval(getWeather, 30 * 60 * 1000);
 
-/* ReCore Sentinel: same read-only source the Control Center uses */
+/* ReCore Sentinel: same read-only source and gauge drawing as the Control Center */
 var SENTINEL = {
   url: 'https://us-central1-sentinel-74f28.cloudfunctions.net/dashboard/nodes',
   siteId: 'Cotton',
   hubId: 'Home',
-  offlineAfterMs: 300000
+  intervalSeconds: 3615   /* expected time between reports (hourly mode) */
 };
-var PROFILES = [
-  { upTo: 8, min: 4.2, crit: 4.5, low: 4.75, full: 5.25 },
-  { upTo: 18, min: 10.5, crit: 11.8, low: 12.2, full: 12.7 },
-  { upTo: 99, min: 21, crit: 23, low: 24, full: 25.4 }
-];
-function ageWords(ms) {
-  var m = Math.round(ms / 60000);
-  if (m < 60) { return m + ' min'; }
-  var h = Math.round(m / 60);
-  if (h < 48) { return h + ' hr'; }
-  return Math.round(h / 24) + ' days';
+var GAUGE_PROFILES = {
+  '5V': { min: 4.2, crit: 4.5, low: 4.75, nominal: 5, full: 5.25, high: 5.5, max: 5.75, soc: false },
+  '12V': { min: 10.5, crit: 11.8, low: 12.2, nominal: 12, full: 12.7, charge: 13, high: 14.8, max: 15.5, soc: true },
+  '24V': { min: 21, crit: 23, low: 24, nominal: 24, full: 25.4, charge: 26, high: 29.6, max: 31, soc: true }
+};
+var SOC_TABLE = [[10.5, 0], [11.51, 10], [11.66, 20], [11.81, 30], [11.96, 40], [12.1, 50],
+  [12.24, 60], [12.37, 70], [12.5, 80], [12.62, 90], [12.73, 100]];
+
+function estimateSoc(volts, g) {
+  if (!g.soc) { return null; }
+  var v = volts * (12 / g.nominal);
+  if (v <= SOC_TABLE[0][0]) { return 0; }
+  for (var i = 1; i < SOC_TABLE.length; i++) {
+    var v1 = SOC_TABLE[i][0], s1 = SOC_TABLE[i][1], v0 = SOC_TABLE[i - 1][0], s0 = SOC_TABLE[i - 1][1];
+    if (v <= v1) { return Math.round(s0 + (s1 - s0) * (v - v0) / (v1 - v0)); }
+  }
+  return 100;
+}
+function gaugePt(f, r) {
+  var a = (135 + 270 * f) * Math.PI / 180;
+  return [(60 + r * Math.cos(a)).toFixed(2), (60 + r * Math.sin(a)).toFixed(2)];
+}
+function gaugeArc(f0, f1, r, color, opacity) {
+  if (f1 - f0 < 0.002) { return ''; }
+  var p0 = gaugePt(f0, r), p1 = gaugePt(f1, r);
+  return '<path d="M' + p0[0] + ' ' + p0[1] + 'A' + r + ' ' + r + ' 0 ' +
+    ((f1 - f0) * 270 > 180 ? 1 : 0) + ' 1 ' + p1[0] + ' ' + p1[1] +
+    '" fill="none" stroke="' + color + '" stroke-opacity="' + opacity + '" stroke-width="8"/>';
+}
+function gaugeSvg(volts, g, live) {
+  function frac(v) { return Math.max(0, Math.min(1, (v - g.min) / (g.max - g.min))); }
+  var f = frac(volts);
+  var zones = [[g.min, g.crit, '#ff5964'], [g.crit, g.low, '#ffb020'],
+    [g.low, g.high, '#3ddc84'], [g.high, g.max, '#ffb020']];
+  var arcs = '';
+  for (var i = 0; i < zones.length; i++) {
+    var a = frac(zones[i][0]), b = frac(zones[i][1]);
+    if (live) {
+      arcs += gaugeArc(a, Math.min(b, f), 52, zones[i][2], 1);
+      arcs += gaugeArc(Math.max(a, f), b, 52, zones[i][2], 0.16);
+    } else {
+      arcs += gaugeArc(a, b, 52, '#64748b', 0.35);
+    }
+  }
+  var marker = '';
+  if (live) {
+    var p0 = gaugePt(f, 45), p1 = gaugePt(f, 59);
+    var line = '<line x1="' + p0[0] + '" y1="' + p0[1] + '" x2="' + p1[0] + '" y2="' + p1[1] + '" stroke-linecap="round" ';
+    marker = line + 'stroke="#1c2125" stroke-width="5"/>' + line + 'stroke="#fff" stroke-width="2.5"/>';
+  }
+  return '<svg viewBox="0 0 120 120" aria-hidden="true">' + arcs + marker + '</svg>';
+}
+function ageText(s) {
+  if (s < 60) { return s + 's ago'; }
+  if (s < 3600) { return Math.round(s / 60) + 'm ago'; }
+  if (s < 86400) { return Math.round(s / 3600) + 'h ago'; }
+  return Math.round(s / 86400) + 'd ago';
 }
 function sentinelFailed() {
   var box = byId('sentinel');
   box.innerHTML = '';
   box.appendChild(make('p', 'note', 'Sentinel readings could not load.'));
+}
+function bigNumber(text, unit, cls) {
+  var el = make('div', 'gbig' + (cls ? ' ' + cls : ''), text);
+  if (unit) { el.appendChild(make('small', '', unit)); }
+  return el;
 }
 function showSentinel(data) {
   var nodes = data && data.nodes ? data.nodes : [];
@@ -345,34 +400,51 @@ function showSentinel(data) {
   box.innerHTML = '';
   var row = make('div', 'sent');
   var shown = 0;
+  var lateAt = SENTINEL.intervalSeconds * 1.5 + 30;
+  var offlineAt = Math.max(SENTINEL.intervalSeconds * 3 + 60, 15 * 60);
   for (var i = 0; i < nodes.length; i++) {
     var n = nodes[i];
     if (!n || !n.latest || typeof n.latest.voltage !== 'number') { continue; }
     var v = n.latest.voltage;
-    var p = PROFILES[2];
-    for (var k = 0; k < PROFILES.length; k++) { if (v < PROFILES[k].upTo) { p = PROFILES[k]; break; } }
-    var seen = Date.parse(n.latest.recordedAt || n.lastSeenAt || '');
-    var age = isNaN(seen) ? null : (new Date().getTime() - seen);
-    var offline = age === null || age > SENTINEL.offlineAfterMs;
-    var level = v < p.crit ? 'crit' : (v < p.low ? 'low' : '');
-    var words = v < p.crit ? 'Critical' : (v < p.low ? 'Low' : 'Good');
-    if (offline) { words = age === null ? 'Offline' : 'Offline ' + ageWords(age); }
-    else if (typeof n.latest.temperatureF === 'number') {
-      words += ' \u00B7 ' + Math.round(n.latest.temperatureF) + '\u00B0';
-    }
-    var pct = Math.max(0, Math.min(100, Math.round((v - p.min) / (p.full - p.min) * 100)));
+    var g = GAUGE_PROFILES[v < 8 ? '5V' : (v > 18 ? '24V' : '12V')];
+    var seen = Date.parse(n.lastSeenAt || n.latest.recordedAt || '');
+    var age = isNaN(seen) ? null : Math.max(0, Math.round((new Date().getTime() - seen) / 1000));
+    var live = age !== null && age < offlineAt;
+    var late = live && age >= lateAt;
+    var soc = estimateSoc(v, g);
 
-    var cell = make('div', 'node' + (level ? ' ' + level : '') + (offline ? ' off' : ''));
+    var cell = make('div', 'node' + (live ? '' : ' off') + (late ? ' late' : ''));
+    var dial = make('div', 'dial');
+    dial.innerHTML = gaugeSvg(v, g, live);
+    var face = make('div', 'face');
+    if (!live) {
+      face.appendChild(bigNumber('—'));
+      face.appendChild(make('div', 'glbl', 'OFFLINE'));
+      face.appendChild(make('div', 'gvolt', 'Last ' + v.toFixed(2) + ' V'));
+    } else if (v >= g.high) {
+      face.appendChild(bigNumber(v.toFixed(2), 'V', 'v'));
+      face.appendChild(make('div', 'glbl hi', 'HIGH'));
+    } else if (g.soc && v >= g.charge) {
+      face.appendChild(bigNumber(v.toFixed(2), 'V', 'v'));
+      face.appendChild(make('div', 'glbl chg', 'CHARGING'));
+    } else if (soc !== null) {
+      face.appendChild(bigNumber(String(soc), '%'));
+      face.appendChild(make('div', 'glbl', 'SOC EST.'));
+      face.appendChild(make('div', 'gvolt', v.toFixed(2) + ' V'));
+    } else {
+      face.appendChild(bigNumber(v.toFixed(2), 'V', 'v'));
+      face.appendChild(make('div', 'glbl', 'SUPPLY'));
+    }
+    dial.appendChild(face);
+    cell.appendChild(dial);
     cell.appendChild(make('div', 'nn', n.assetName || n.displayName || n.nodeId));
-    var nv = make('div', 'nv', v.toFixed(2));
-    nv.appendChild(make('span', '', 'V'));
-    cell.appendChild(nv);
-    var bar = make('div', 'bar');
-    var fill = make('i');
-    fill.style.width = pct + '%';
-    bar.appendChild(fill);
-    cell.appendChild(bar);
-    cell.appendChild(make('div', 'ns', words));
+
+    var level = v < g.crit ? 'crit' : (v < g.low ? 'low' : '');
+    var words = v < g.crit ? 'Critical' : (v < g.low ? 'Low' : 'Normal');
+    if (!live) { words = 'Offline'; level = ''; }
+    else if (late) { words = 'Late'; }
+    cell.appendChild(make('div', 'ns' + (level ? ' ' + level : ''),
+      words + (age === null ? '' : ' · ' + ageText(age))));
     row.appendChild(cell);
     shown++;
   }
