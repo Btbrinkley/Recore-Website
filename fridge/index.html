@@ -47,7 +47,13 @@ body {
 .time { font-size: 58px; font-weight: 700; line-height: 1; letter-spacing: -2px; }
 .time .ampm { font-size: 20px; font-weight: 600; letter-spacing: 0; color: #f2b544; margin-left: 6px; }
 .date { font-size: 17px; color: #9aa7b1; margin-top: 4px; }
-.nowtemp { font-size: 40px; font-weight: 700; line-height: 1; }
+.nowtemp { font-size: 40px; font-weight: 700; line-height: 1; display: inline-block; vertical-align: middle; }
+.wxi { display: inline-block; vertical-align: middle; }
+.wxi svg { display: block; }
+.wxi.big { width: 48px; height: 48px; margin-right: 6px; }
+.wxi.big svg { width: 48px; height: 48px; }
+.wxi.small { width: 30px; height: 30px; }
+.wxi.small svg { width: 30px; height: 30px; }
 .nowdesc { font-size: 15px; margin-top: 4px; }
 .nowplace { font-size: 13px; color: #9aa7b1; }
 
@@ -95,11 +101,20 @@ body {
 .node .ns.crit { color: #ff5964; }
 
 /* Job list: the one part that grows and scrolls */
+.lists {
+  -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 120px;
+  position: relative; margin-bottom: 10px;
+}
 .listcard {
-  -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 110px;
+  position: absolute; top: 0; bottom: 0; margin: 0;
+  width: 49%; width: calc(50% - 5px);
   display: -webkit-flex; display: flex;
   -webkit-flex-direction: column; flex-direction: column;
 }
+.listcard.one { left: 0; }
+.listcard.two { right: 0; }
+.lists .btn-main { padding: 8px 10px; }
+.lists input[type=text] { font-size: 15px; padding: 8px; }
 .cardhead { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
 .cardhead .label { -webkit-flex: 1 1 auto; flex: 1 1 auto; }
 .linkbtn {
@@ -178,19 +193,32 @@ button:focus, input:focus, textarea:focus { outline: 2px solid #f2b544; outline-
 
   <div class="card fixed">
     <p class="label">Sentinel</p>
-    <p class="note">Readings are paused on this screen. Use the <a href="/monitor/" style="color: inherit">signed-in Sentinel monitor</a> on your phone.</p>
+    <div id="sentinel"><p class="note">Checking the nodes.</p></div>
   </div>
 
-  <div class="card listcard">
-    <div class="cardhead">
-      <p class="label">Brinkley's list</p>
-      <button type="button" class="linkbtn" id="clear-done">Remove finished</button>
+  <div class="lists">
+    <div class="card listcard one">
+      <div class="cardhead">
+        <p class="label">To-do</p>
+        <button type="button" class="linkbtn" id="todo-clear">Clear done</button>
+      </div>
+      <ul class="todo" id="todo"></ul>
+      <form id="todo-form" class="addrow" action="#">
+        <div class="cell"><input type="text" id="todo-text" placeholder="Add a job" autocomplete="off"></div>
+        <div class="cell btn"><button type="submit" class="btn-main" id="todo-add">Add</button></div>
+      </form>
     </div>
-    <ul class="todo" id="todo"></ul>
-    <form id="add-form" class="addrow" action="#">
-      <div class="cell"><input type="text" id="add-text" placeholder="Add a job" autocomplete="off"></div>
-      <div class="cell btn"><button type="submit" class="btn-main" id="add-btn">Add</button></div>
-    </form>
+    <div class="card listcard two">
+      <div class="cardhead">
+        <p class="label">Shopping</p>
+        <button type="button" class="linkbtn" id="shop-clear">Clear done</button>
+      </div>
+      <ul class="todo" id="shop"></ul>
+      <form id="shop-form" class="addrow" action="#">
+        <div class="cell"><input type="text" id="shop-text" placeholder="Add an item" autocomplete="off"></div>
+        <div class="cell btn"><button type="submit" class="btn-main" id="shop-add">Add</button></div>
+      </form>
+    </div>
   </div>
 
   <div class="card memocard fixed">
@@ -262,6 +290,58 @@ function skyWords(code) {
   if (code <= 86) { return 'Snow showers'; }
   return 'Storms';
 }
+/* Weather pictures, drawn as small SVGs */
+function wxCloud(dy, fill) {
+  return '<g fill="' + fill + '" transform="translate(0,' + dy + ')"><circle cx="17" cy="27" r="8"/>' +
+    '<circle cx="27" cy="21" r="10"/><circle cx="35" cy="28" r="7"/><rect x="17" y="25" width="18" height="10"/></g>';
+}
+function wxSun(cx, cy, r) {
+  var out = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#f2b544"/>';
+  for (var i = 0; i < 8; i++) {
+    var a = i * Math.PI / 4;
+    out += '<line x1="' + (cx + Math.cos(a) * (r + 3)).toFixed(1) + '" y1="' + (cy + Math.sin(a) * (r + 3)).toFixed(1) +
+      '" x2="' + (cx + Math.cos(a) * (r + 7)).toFixed(1) + '" y2="' + (cy + Math.sin(a) * (r + 7)).toFixed(1) +
+      '" stroke="#f2b544" stroke-width="2.5" stroke-linecap="round"/>';
+  }
+  return out;
+}
+function wxDrops(xs, color) {
+  var out = '';
+  for (var i = 0; i < xs.length; i++) {
+    out += '<line x1="' + xs[i] + '" y1="35" x2="' + (xs[i] - 3) + '" y2="43" stroke="' + color +
+      '" stroke-width="3" stroke-linecap="round"/>';
+  }
+  return out;
+}
+function skyIcon(code, night) {
+  var body;
+  if (code === 0) {
+    body = night ? '<path d="M31 7a17 17 0 1 0 10 30A14 14 0 0 1 31 7z" fill="#cfd8de"/>' : wxSun(24, 24, 9);
+  } else if (code <= 2) {
+    body = (night ? '<path d="M20 4a10 10 0 1 0 8 16A8 8 0 0 1 20 4z" fill="#cfd8de"/>' : wxSun(16, 15, 6)) +
+      wxCloud(4, '#cfd8de');
+  } else if (code === 3) {
+    body = wxCloud(0, '#cfd8de');
+  } else if (code <= 48) {
+    body = '<g stroke="#9aa7b1" stroke-width="4" stroke-linecap="round"><line x1="8" y1="16" x2="40" y2="16"/>' +
+      '<line x1="12" y1="25" x2="36" y2="25"/><line x1="8" y1="34" x2="40" y2="34"/></g>';
+  } else if (code <= 57) {
+    body = wxCloud(-6, '#cfd8de') + wxDrops([21, 31], '#6fb3ff');
+  } else if (code <= 67 || (code >= 80 && code <= 82)) {
+    body = wxCloud(-6, '#9aa7b1') + wxDrops([17, 26, 35], '#6fb3ff');
+  } else if (code <= 86) {
+    body = wxCloud(-6, '#cfd8de') + '<g fill="#fff"><circle cx="17" cy="38" r="2.5"/>' +
+      '<circle cx="26" cy="42" r="2.5"/><circle cx="35" cy="38" r="2.5"/></g>';
+  } else {
+    body = wxCloud(-6, '#9aa7b1') + '<path d="M27 31l-8 9h6l-3 7 9-10h-6z" fill="#f2b544"/>';
+  }
+  return '<svg viewBox="0 0 48 48" aria-hidden="true">' + body + '</svg>';
+}
+function iconEl(code, night, size) {
+  var el = make('span', 'wxi ' + size);
+  el.innerHTML = skyIcon(code, night);
+  return el;
+}
 function weatherFailed() {
   byId('now').innerHTML = '';
   var box = byId('forecast');
@@ -275,7 +355,10 @@ function showWeather(data) {
 
   var now = byId('now');
   now.innerHTML = '';
-  now.appendChild(make('div', 'nowtemp', Math.round(cw.temperature) + '°'));
+  var nowRow = make('div');
+  nowRow.appendChild(iconEl(cw.weathercode, cw.is_day === 0, 'big'));
+  nowRow.appendChild(make('span', 'nowtemp', Math.round(cw.temperature) + '°'));
+  now.appendChild(nowRow);
   now.appendChild(make('div', 'nowdesc', skyWords(cw.weathercode)));
   now.appendChild(make('div', 'nowplace', CONFIG.place));
 
@@ -288,6 +371,7 @@ function showWeather(data) {
     dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     cell = make('div', 'day');
     cell.appendChild(make('div', 'dn', i === 0 ? 'Today' : DAYS[dt.getDay()].substring(0, 3)));
+    cell.appendChild(iconEl(daily.weathercode[i], false, 'small'));
     hl = make('div', 'hl', Math.round(daily.temperature_2m_max[i]) + '° ');
     hl.appendChild(make('span', '', Math.round(daily.temperature_2m_min[i]) + '°'));
     cell.appendChild(hl);
@@ -319,59 +403,213 @@ function getWeather() {
 getWeather();
 setInterval(getWeather, 30 * 60 * 1000);
 
-/* Job list */
-var jobs = load('fridge.jobs', null);
-if (!jobs || typeof jobs.length !== 'number') {
-  jobs = [];
-  for (var s = 0; s < CONFIG.starterJobs.length; s++) {
-    jobs.push({ text: CONFIG.starterJobs[s], done: false });
-  }
-}
-function drawJobs() {
-  var list = byId('todo');
-  list.innerHTML = '';
-  if (jobs.length === 0) {
-    var empty = make('li');
-    empty.appendChild(make('p', 'note', 'Nothing on the list.'));
-    list.appendChild(empty);
-    return;
-  }
-  for (var i = 0; i < jobs.length; i++) {
-    (function (index) {
-      var li = make('li', jobs[index].done ? 'done' : '');
-      var b = make('button', 'item', jobs[index].text);
-      b.type = 'button';
-      b.onclick = function () {
-        jobs[index].done = !jobs[index].done;
-        save('fridge.jobs', jobs);
-        drawJobs();
-      };
-      li.appendChild(b);
-      list.appendChild(li);
-    })(i);
-  }
-}
-drawJobs();
-byId('add-form').onsubmit = function (ev) {
-  if (ev && ev.preventDefault) { ev.preventDefault(); }
-  var input = byId('add-text');
-  var text = input.value.replace(/^\s+|\s+$/g, '');
-  if (text) {
-    jobs.push({ text: text, done: false });
-    save('fridge.jobs', jobs);
-    input.value = '';
-    drawJobs();
-    byId('todo').scrollTop = byId('todo').scrollHeight;
-  }
-  return false;
+/* ReCore Sentinel: same read-only source and gauge drawing as the Control Center */
+var SENTINEL = {
+  url: 'https://us-central1-sentinel-74f28.cloudfunctions.net/dashboard/nodes',
+  siteId: 'Cotton',
+  hubId: 'Home',
+  intervalSeconds: 3615   /* expected time between reports (hourly mode) */
 };
-byId('clear-done').onclick = function () {
-  var keep = [];
-  for (var i = 0; i < jobs.length; i++) { if (!jobs[i].done) { keep.push(jobs[i]); } }
-  jobs = keep;
-  save('fridge.jobs', jobs);
-  drawJobs();
+var GAUGE_PROFILES = {
+  '5V': { min: 4.2, crit: 4.5, low: 4.75, nominal: 5, full: 5.25, high: 5.5, max: 5.75, soc: false },
+  '12V': { min: 10.5, crit: 11.8, low: 12.2, nominal: 12, full: 12.7, charge: 13, high: 14.8, max: 15.5, soc: true },
+  '24V': { min: 21, crit: 23, low: 24, nominal: 24, full: 25.4, charge: 26, high: 29.6, max: 31, soc: true }
 };
+var SOC_TABLE = [[10.5, 0], [11.51, 10], [11.66, 20], [11.81, 30], [11.96, 40], [12.1, 50],
+  [12.24, 60], [12.37, 70], [12.5, 80], [12.62, 90], [12.73, 100]];
+
+function estimateSoc(volts, g) {
+  if (!g.soc) { return null; }
+  var v = volts * (12 / g.nominal);
+  if (v <= SOC_TABLE[0][0]) { return 0; }
+  for (var i = 1; i < SOC_TABLE.length; i++) {
+    var v1 = SOC_TABLE[i][0], s1 = SOC_TABLE[i][1], v0 = SOC_TABLE[i - 1][0], s0 = SOC_TABLE[i - 1][1];
+    if (v <= v1) { return Math.round(s0 + (s1 - s0) * (v - v0) / (v1 - v0)); }
+  }
+  return 100;
+}
+function gaugePt(f, r) {
+  var a = (135 + 270 * f) * Math.PI / 180;
+  return [(60 + r * Math.cos(a)).toFixed(2), (60 + r * Math.sin(a)).toFixed(2)];
+}
+function gaugeArc(f0, f1, r, color, opacity) {
+  if (f1 - f0 < 0.002) { return ''; }
+  var p0 = gaugePt(f0, r), p1 = gaugePt(f1, r);
+  return '<path d="M' + p0[0] + ' ' + p0[1] + 'A' + r + ' ' + r + ' 0 ' +
+    ((f1 - f0) * 270 > 180 ? 1 : 0) + ' 1 ' + p1[0] + ' ' + p1[1] +
+    '" fill="none" stroke="' + color + '" stroke-opacity="' + opacity + '" stroke-width="8"/>';
+}
+function gaugeSvg(volts, g, live) {
+  function frac(v) { return Math.max(0, Math.min(1, (v - g.min) / (g.max - g.min))); }
+  var f = frac(volts);
+  var zones = [[g.min, g.crit, '#ff5964'], [g.crit, g.low, '#ffb020'],
+    [g.low, g.high, '#3ddc84'], [g.high, g.max, '#ffb020']];
+  var arcs = '';
+  for (var i = 0; i < zones.length; i++) {
+    var a = frac(zones[i][0]), b = frac(zones[i][1]);
+    if (live) {
+      arcs += gaugeArc(a, Math.min(b, f), 52, zones[i][2], 1);
+      arcs += gaugeArc(Math.max(a, f), b, 52, zones[i][2], 0.16);
+    } else {
+      arcs += gaugeArc(a, b, 52, '#64748b', 0.35);
+    }
+  }
+  var marker = '';
+  if (live) {
+    var p0 = gaugePt(f, 45), p1 = gaugePt(f, 59);
+    var line = '<line x1="' + p0[0] + '" y1="' + p0[1] + '" x2="' + p1[0] + '" y2="' + p1[1] + '" stroke-linecap="round" ';
+    marker = line + 'stroke="#1c2125" stroke-width="5"/>' + line + 'stroke="#fff" stroke-width="2.5"/>';
+  }
+  return '<svg viewBox="0 0 120 120" aria-hidden="true">' + arcs + marker + '</svg>';
+}
+function ageText(s) {
+  if (s < 60) { return s + 's ago'; }
+  if (s < 3600) { return Math.round(s / 60) + 'm ago'; }
+  if (s < 86400) { return Math.round(s / 3600) + 'h ago'; }
+  return Math.round(s / 86400) + 'd ago';
+}
+function sentinelFailed() {
+  var box = byId('sentinel');
+  box.innerHTML = '';
+  box.appendChild(make('p', 'note', 'Sentinel readings could not load.'));
+}
+function bigNumber(text, unit, cls) {
+  var el = make('div', 'gbig' + (cls ? ' ' + cls : ''), text);
+  if (unit) { el.appendChild(make('small', '', unit)); }
+  return el;
+}
+function showSentinel(data) {
+  var nodes = data && data.nodes ? data.nodes : [];
+  var box = byId('sentinel');
+  box.innerHTML = '';
+  var row = make('div', 'sent');
+  var shown = 0;
+  var lateAt = SENTINEL.intervalSeconds * 1.5 + 30;
+  var offlineAt = Math.max(SENTINEL.intervalSeconds * 3 + 60, 15 * 60);
+  for (var i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    if (!n || !n.latest || typeof n.latest.voltage !== 'number') { continue; }
+    var v = n.latest.voltage;
+    var g = GAUGE_PROFILES[v < 8 ? '5V' : (v > 18 ? '24V' : '12V')];
+    var seen = Date.parse(n.lastSeenAt || n.latest.recordedAt || '');
+    var age = isNaN(seen) ? null : Math.max(0, Math.round((new Date().getTime() - seen) / 1000));
+    var live = age !== null && age < offlineAt;
+    var late = live && age >= lateAt;
+    var soc = estimateSoc(v, g);
+
+    var cell = make('div', 'node' + (live ? '' : ' off') + (late ? ' late' : ''));
+    var dial = make('div', 'dial');
+    dial.innerHTML = gaugeSvg(v, g, live);
+    var face = make('div', 'face');
+    if (!live) {
+      face.appendChild(bigNumber('—'));
+      face.appendChild(make('div', 'glbl', 'OFFLINE'));
+      face.appendChild(make('div', 'gvolt', 'Last ' + v.toFixed(2) + ' V'));
+    } else if (v >= g.high) {
+      face.appendChild(bigNumber(v.toFixed(2), 'V', 'v'));
+      face.appendChild(make('div', 'glbl hi', 'HIGH'));
+    } else if (g.soc && v >= g.charge) {
+      face.appendChild(bigNumber(v.toFixed(2), 'V', 'v'));
+      face.appendChild(make('div', 'glbl chg', 'CHARGING'));
+    } else if (soc !== null) {
+      face.appendChild(bigNumber(String(soc), '%'));
+      face.appendChild(make('div', 'glbl', 'SOC EST.'));
+      face.appendChild(make('div', 'gvolt', v.toFixed(2) + ' V'));
+    } else {
+      face.appendChild(bigNumber(v.toFixed(2), 'V', 'v'));
+      face.appendChild(make('div', 'glbl', 'SUPPLY'));
+    }
+    dial.appendChild(face);
+    cell.appendChild(dial);
+    cell.appendChild(make('div', 'nn', n.assetName || n.displayName || n.nodeId));
+
+    var level = v < g.crit ? 'crit' : (v < g.low ? 'low' : '');
+    var words = v < g.crit ? 'Critical' : (v < g.low ? 'Low' : 'Normal');
+    if (!live) { words = 'Offline'; level = ''; }
+    else if (late) { words = 'Late'; }
+    cell.appendChild(make('div', 'ns' + (level ? ' ' + level : ''),
+      words + (age === null ? '' : ' · ' + ageText(age))));
+    row.appendChild(cell);
+    shown++;
+  }
+  if (shown === 0) { box.appendChild(make('p', 'note', 'No node readings yet.')); return; }
+  box.appendChild(row);
+}
+function getSentinel() {
+  var url = SENTINEL.url + '?siteId=' + encodeURIComponent(SENTINEL.siteId) +
+    '&hubId=' + encodeURIComponent(SENTINEL.hubId);
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      if (xhr.status === 200) {
+        try { showSentinel(JSON.parse(xhr.responseText)); }
+        catch (e) { sentinelFailed(); }
+      } else { sentinelFailed(); }
+    };
+    xhr.onerror = sentinelFailed;
+    xhr.send();
+  } catch (e) { sentinelFailed(); }
+}
+getSentinel();
+setInterval(getSentinel, 60 * 1000);
+
+/* Lists: to-do and shopping share the same code */
+function setupList(name, storageKey, starters) {
+  var items = load(storageKey, null);
+  if (!items || typeof items.length !== 'number') {
+    items = [];
+    for (var s = 0; s < starters.length; s++) { items.push({ text: starters[s], done: false }); }
+  }
+  var list = byId(name);
+  function draw() {
+    list.innerHTML = '';
+    if (items.length === 0) {
+      var empty = make('li');
+      empty.appendChild(make('p', 'note', 'Nothing on the list.'));
+      list.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < items.length; i++) {
+      (function (index) {
+        var li = make('li', items[index].done ? 'done' : '');
+        var b = make('button', 'item', items[index].text);
+        b.type = 'button';
+        b.onclick = function () {
+          items[index].done = !items[index].done;
+          save(storageKey, items);
+          draw();
+        };
+        li.appendChild(b);
+        list.appendChild(li);
+      })(i);
+    }
+  }
+  draw();
+  byId(name + '-form').onsubmit = function (ev) {
+    if (ev && ev.preventDefault) { ev.preventDefault(); }
+    var input = byId(name + '-text');
+    var text = input.value.replace(/^\s+|\s+$/g, '');
+    if (text) {
+      items.push({ text: text, done: false });
+      save(storageKey, items);
+      input.value = '';
+      draw();
+      list.scrollTop = list.scrollHeight;
+    }
+    return false;
+  };
+  byId(name + '-clear').onclick = function () {
+    var keep = [];
+    for (var i = 0; i < items.length; i++) { if (!items[i].done) { keep.push(items[i]); } }
+    items = keep;
+    save(storageKey, items);
+    draw();
+  };
+}
+setupList('todo', 'fridge.jobs', CONFIG.starterJobs);
+setupList('shop', 'fridge.shop', []);
 
 /* Memo */
 var memo = byId('memo');
