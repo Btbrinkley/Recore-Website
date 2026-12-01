@@ -80,23 +80,45 @@ body {
 .day .hl span { font-weight: 400; color: #9aa7b1; font-size: 14px; }
 .day .dd { font-size: 12px; color: #9aa7b1; }
 
+/* Holiday countdown */
+.holiday { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding-top: 7px; padding-bottom: 7px; }
+.holiday .hnum { -webkit-flex: 0 0 auto; flex: 0 0 auto; font-size: 30px; font-weight: 800; line-height: 1; color: #f2b544; margin-right: 10px; }
+.holiday .htext { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.holiday .hdate { -webkit-flex: 0 0 auto; flex: 0 0 auto; font-size: 13px; color: #9aa7b1; padding-left: 10px; }
+.holiday { position: relative; overflow: hidden; }
+.holiday .hnum, .holiday .htext, .holiday .hdate { position: relative; }
+.holiday .hshade { display: none; }
+.holiday.pic {
+  height: 90px; padding-left: 16px; padding-right: 14px;
+  background-size: cover; background-position: center center; background-repeat: no-repeat;
+}
+.holiday.pic .hshade {
+  display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+  background: rgba(28, 33, 37, 0.45);
+  background: -webkit-linear-gradient(left, rgba(28,33,37,0.88) 0%, rgba(28,33,37,0.55) 55%, rgba(28,33,37,0.15) 100%);
+  background: linear-gradient(to right, rgba(28,33,37,0.88) 0%, rgba(28,33,37,0.55) 55%, rgba(28,33,37,0.15) 100%);
+}
+.holiday.pic .hnum { font-size: 48px; text-shadow: 0 1px 4px rgba(0,0,0,0.7); }
+.holiday.pic .htext { font-size: 21px; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+.holiday.pic .hdate { color: #eef1f2; font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
+
 /* Sentinel dial gauges, matching the ReCore Control Center */
-.sent { display: -webkit-flex; display: flex; overflow-x: auto; margin-top: 4px; }
-.node { -webkit-flex: 1 0 104px; flex: 1 0 104px; min-width: 0; padding: 0 4px; text-align: center; }
-.dial { position: relative; width: 92px; height: 92px; margin: 0 auto; }
-.dial svg { width: 92px; height: 92px; display: block; }
+.sent { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-top: 2px; }
+.node { -webkit-flex: 0 0 20%; flex: 0 0 20%; width: 20%; min-width: 0; padding: 0 1px 4px 1px; text-align: center; }
+.dial { position: relative; width: 70px; height: 70px; margin: 0 auto; }
+.dial svg { width: 70px; height: 70px; display: block; }
 .node.late .dial svg { opacity: 0.55; }
 .node.off .dial { opacity: 0.75; }
-.face { position: absolute; left: 0; right: 0; top: 27px; text-align: center; white-space: nowrap; }
-.gbig { font-size: 21px; font-weight: 800; line-height: 1; }
-.gbig.v { font-size: 17px; padding-top: 2px; }
-.gbig small { font-size: 11px; font-weight: 800; margin-left: 1px; }
-.glbl { font-size: 8px; font-weight: 800; letter-spacing: 1px; color: #9aa7b1; margin-top: 3px; }
+.face { position: absolute; left: 0; right: 0; top: 19px; text-align: center; white-space: nowrap; }
+.gbig { font-size: 17px; font-weight: 800; line-height: 1; }
+.gbig.v { font-size: 13px; padding-top: 2px; }
+.gbig small { font-size: 9px; font-weight: 800; margin-left: 1px; }
+.glbl { font-size: 7px; font-weight: 800; letter-spacing: 0.8px; color: #9aa7b1; margin-top: 2px; }
 .glbl.chg { color: #4da3ff; }
 .glbl.hi { color: #ffb020; }
-.gvolt { font-size: 11px; font-weight: 700; margin-top: 2px; }
-.node .nn { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -6px; }
-.node .ns { font-size: 11px; color: #9aa7b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gvolt { font-size: 9px; font-weight: 700; margin-top: 1px; }
+.node .nn { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -6px; }
+.node .ns { font-size: 10px; color: #9aa7b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node .ns.low { color: #ffb020; }
 .node .ns.crit { color: #ff5964; }
 
@@ -191,6 +213,8 @@ button:focus, input:focus, textarea:focus { outline: 2px solid #f2b544; outline-
 
   <div class="card fixed" id="forecast"><p class="note">Checking the weather.</p></div>
 
+  <div class="card fixed holiday" id="holiday"></div>
+
   <div class="card fixed">
     <p class="label">Sentinel</p>
     <div id="sentinel"><p class="note">Checking the nodes.</p></div>
@@ -276,6 +300,87 @@ function tick() {
 }
 tick();
 setInterval(tick, 5000);
+
+/* Countdown to the next US federal holiday; rolls to the next one the day after */
+function nthWeekday(year, month, weekday, n) {
+  var first = new Date(year, month, 1).getDay();
+  return new Date(year, month, 1 + ((weekday - first + 7) % 7) + (n - 1) * 7);
+}
+function lastWeekday(year, month, weekday) {
+  var last = new Date(year, month + 1, 0);
+  return new Date(year, month, last.getDate() - ((last.getDay() - weekday + 7) % 7));
+}
+function holidaysIn(y) {
+  return [
+    { name: "New Year's Day", pic: 'new-years', date: new Date(y, 0, 1) },
+    { name: 'Martin Luther King Jr. Day', pic: 'mlk-day', date: nthWeekday(y, 0, 1, 3) },
+    { name: "Presidents' Day", pic: 'presidents-day', date: nthWeekday(y, 1, 1, 3) },
+    { name: 'Memorial Day', pic: 'memorial-day', date: lastWeekday(y, 4, 1) },
+    { name: 'Juneteenth', pic: 'juneteenth', date: new Date(y, 5, 19) },
+    { name: 'Independence Day', pic: 'independence-day', date: new Date(y, 6, 4) },
+    { name: 'Labor Day', pic: 'labor-day', date: nthWeekday(y, 8, 1, 1) },
+    { name: 'Columbus Day', pic: 'columbus-day', date: nthWeekday(y, 9, 1, 2) },
+    { name: 'Veterans Day', pic: 'veterans-day', date: new Date(y, 10, 11) },
+    { name: 'Thanksgiving', pic: 'thanksgiving', date: nthWeekday(y, 10, 4, 4) },
+    { name: 'Christmas', pic: 'christmas', date: new Date(y, 11, 25) }
+  ];
+}
+function nextHoliday(now) {
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var all = holidaysIn(today.getFullYear()).concat(holidaysIn(today.getFullYear() + 1));
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].date.getTime() >= today.getTime()) {
+      return { name: all[i].name, pic: all[i].pic, date: all[i].date,
+        days: Math.round((all[i].date.getTime() - today.getTime()) / 86400000) };
+    }
+  }
+  return null;
+}
+/* Holiday pictures live in the holidays folder beside this page, named like
+   christmas.jpg. A holiday with no picture keeps the plain strip. */
+var HOLIDAY_PIC_TYPES = ['jpg', 'jpeg', 'png', 'webp'];
+var holidayPics = {};
+var holidayShown = '';
+function findHolidayPic(slug, done) {
+  if (holidayPics.hasOwnProperty(slug)) { done(holidayPics[slug]); return; }
+  var i = 0;
+  function tryNext() {
+    if (i >= HOLIDAY_PIC_TYPES.length) { done(null); return; }
+    var url = 'holidays/' + slug + '.' + HOLIDAY_PIC_TYPES[i++];
+    var img = new Image();
+    img.onload = function () { holidayPics[slug] = url; done(url); };
+    img.onerror = tryNext;
+    img.src = url;
+  }
+  tryNext();
+}
+function showHoliday() {
+  var h = nextHoliday(new Date());
+  var box = byId('holiday');
+  if (!h) { box.innerHTML = ''; return; }
+  var key = h.name + '|' + h.days;
+  if (key === holidayShown) { return; }
+  holidayShown = key;
+  box.innerHTML = '';
+  box.className = 'card fixed holiday';
+  box.style.backgroundImage = '';
+  box.appendChild(make('div', 'hshade'));
+  if (h.days === 0) {
+    box.appendChild(make('div', 'htext', 'Today is ' + h.name));
+  } else {
+    box.appendChild(make('div', 'hnum', String(h.days)));
+    box.appendChild(make('div', 'htext', (h.days === 1 ? 'day until ' : 'days until ') + h.name));
+  }
+  box.appendChild(make('div', 'hdate', DAYS[h.date.getDay()].substring(0, 3) + ', ' +
+    MONTHS[h.date.getMonth()].substring(0, 3) + ' ' + h.date.getDate()));
+  findHolidayPic(h.pic, function (url) {
+    if (!url || holidayShown !== key) { return; }
+    box.style.backgroundImage = 'url("' + url + '")';
+    box.className = 'card fixed holiday pic';
+  });
+}
+showHoliday();
+setInterval(showHoliday, 60 * 1000);
 
 /* Weather from Open-Meteo (free, no key) */
 function skyWords(code) {
@@ -504,7 +609,7 @@ function showSentinel(data) {
     if (!live) {
       face.appendChild(bigNumber('—'));
       face.appendChild(make('div', 'glbl', 'OFFLINE'));
-      face.appendChild(make('div', 'gvolt', 'Last ' + v.toFixed(2) + ' V'));
+      face.appendChild(make('div', 'gvolt', v.toFixed(2) + ' V'));
     } else if (v >= g.high) {
       face.appendChild(bigNumber(v.toFixed(2), 'V', 'v'));
       face.appendChild(make('div', 'glbl hi', 'HIGH'));
@@ -606,6 +711,7 @@ function setupList(name, storageKey, starters) {
     items = keep;
     save(storageKey, items);
     draw();
+    if (this.blur) { this.blur(); }
   };
 }
 setupList('todo', 'fridge.jobs', CONFIG.starterJobs);
