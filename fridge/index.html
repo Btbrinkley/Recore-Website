@@ -133,6 +133,11 @@ body {
   display: -webkit-flex; display: flex;
   -webkit-flex-direction: column; flex-direction: column;
 }
+.lock { position: absolute; left: 0; top: 0; right: 0; bottom: 0; margin: 0; z-index: 2; display: none; }
+.lock.show { display: block; }
+.lock .note { margin: 6px 0 10px 0; }
+.lock .addrow { max-width: 340px; }
+.lock .warn { color: #f08a7b; margin-top: 8px; }
 .listcard.one { left: 0; }
 .listcard.two { right: 0; }
 .lists .btn-main { padding: 8px 10px; }
@@ -176,7 +181,7 @@ body {
 }
 .addrow .cell { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
 .addrow .cell.btn { -webkit-flex: 0 0 auto; flex: 0 0 auto; padding-left: 8px; }
-input[type=text], textarea {
+input[type=text], input[type=password], textarea {
   width: 100%;
   background: #1c2125; color: #eef1f2;
   border: 1px solid #3a444d; border-radius: 8px;
@@ -221,6 +226,15 @@ button:focus, input:focus, textarea:focus { outline: 2px solid #f2b544; outline-
   </div>
 
   <div class="lists">
+    <div class="card lock" id="lock">
+      <p class="label">Shared lists</p>
+      <p class="note">Enter the family passcode to see the lists on this device. You only do this once.</p>
+      <form id="lock-form" class="addrow" action="#">
+        <div class="cell"><input type="password" id="lock-key" placeholder="Passcode" autocomplete="off"></div>
+        <div class="cell btn"><button type="submit" class="btn-main" id="lock-btn">Unlock</button></div>
+      </form>
+      <p class="note warn" id="lock-msg"></p>
+    </div>
     <div class="card listcard one">
       <div class="cardhead">
         <p class="label">To-do</p>
@@ -246,7 +260,10 @@ button:focus, input:focus, textarea:focus { outline: 2px solid #f2b544; outline-
   </div>
 
   <div class="card memocard fixed">
-    <p class="label">Memo</p>
+    <div class="cardhead">
+      <p class="label">Memo</p>
+      <p class="note" id="sync-note"></p>
+    </div>
     <textarea id="memo" placeholder="Leave a note for the family"></textarea>
   </div>
 
@@ -660,71 +677,188 @@ function getSentinel() {
 getSentinel();
 setInterval(getSentinel, 60 * 1000);
 
-/* Lists: to-do and shopping share the same code */
-function setupList(name, storageKey, starters) {
-  var items = load(storageKey, null);
-  if (!items || typeof items.length !== 'number') {
-    items = [];
-    for (var s = 0; s < starters.length; s++) { items.push({ text: starters[s], done: false }); }
+/* Shared lists and memo.
+   With the storage set up on the site, every device shows the same lists.
+   Until then (or if it cannot be reached on first load) they are kept on this device only. */
+var API = '/fridge/api';
+var LISTS = ['todo', 'shop'];
+var state = { todo: [], shop: [], memo: '' };
+var mode = 'starting';      /* starting, shared, local or locked */
+var requestSeq = 0;
+var tempId = -1;
+var memoDirty = false;
+var memo = byId('memo');
+
+function api(method, body, done) {
+  var mySeq = ++requestSeq;
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open(method, API, true);
+    xhr.setRequestHeader('X-Fridge-Key', String(load('fridge.key', '')));
+    if (body) { xhr.setRequestHeader('Content-Type', 'application/json'); }
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      if (mySeq !== requestSeq) { return; }   /* a newer request is on its way */
+      var data = null;
+      try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+      done(xhr.status, data);
+    };
+    xhr.send(body ? JSON.stringify(body) : null);
+  } catch (e) { done(0, null); }
+}
+
+function loadLocal() {
+  function readList(key, starters) {
+    var raw = load(key, null);
+    var out = [];
+    var i;
+    if (!raw || typeof raw.length !== 'number') {
+      for (i = 0; i < starters.length; i++) { out.push({ id: tempId--, text: starters[i], done: false }); }
+    } else {
+      for (i = 0; i < raw.length; i++) {
+        if (raw[i] && raw[i].text) { out.push({ id: tempId--, text: String(raw[i].text), done: !!raw[i].done }); }
+      }
+    }
+    return out;
   }
+  state.todo = readList('fridge.jobs', CONFIG.starterJobs);
+  state.shop = readList('fridge.shop', []);
+  state.memo = String(load('fridge.memo', ''));
+  memo.value = state.memo;
+}
+function saveLocal() {
+  save('fridge.jobs', state.todo);
+  save('fridge.shop', state.shop);
+  save('fridge.memo', state.memo);
+}
+
+function drawList(name) {
   var list = byId(name);
-  function draw() {
-    list.innerHTML = '';
-    if (items.length === 0) {
-      var empty = make('li');
-      empty.appendChild(make('p', 'note', 'Nothing on the list.'));
-      list.appendChild(empty);
-      return;
-    }
-    for (var i = 0; i < items.length; i++) {
-      (function (index) {
-        var li = make('li', items[index].done ? 'done' : '');
-        var b = make('button', 'item', items[index].text);
-        b.type = 'button';
-        b.onclick = function () {
-          items[index].done = !items[index].done;
-          save(storageKey, items);
-          draw();
-        };
-        li.appendChild(b);
-        list.appendChild(li);
-      })(i);
-    }
+  var items = state[name];
+  list.innerHTML = '';
+  if (items.length === 0) {
+    var empty = make('li');
+    empty.appendChild(make('p', 'note', 'Nothing on the list.'));
+    list.appendChild(empty);
+    return;
   }
-  draw();
+  for (var i = 0; i < items.length; i++) {
+    (function (item) {
+      var li = make('li', item.done ? 'done' : '');
+      var b = make('button', 'item', item.text);
+      b.type = 'button';
+      b.onclick = function () { change({ op: 'toggle', list: name, id: item.id, done: !item.done }); };
+      li.appendChild(b);
+      list.appendChild(li);
+    })(items[i]);
+  }
+}
+function drawAll() { drawList('todo'); drawList('shop'); }
+
+function showLock(message) {
+  byId('lock').className = 'card lock show';
+  setText(byId('lock-msg'), message || '');
+}
+function hideLock() { byId('lock').className = 'card lock'; }
+
+function handleReply(status, data) {
+  if (status === 200 && data && data.todo && data.shop) {
+    mode = 'shared';
+    hideLock();
+    state.todo = data.todo;
+    state.shop = data.shop;
+    state.memo = typeof data.memo === 'string' ? data.memo : '';
+    if (!memoDirty && document.activeElement !== memo) { memo.value = state.memo; }
+    drawAll();
+    setText(byId('sync-note'), 'Shared');
+    return;
+  }
+  if (status === 401) {
+    mode = 'locked';
+    showLock(load('fridge.key', '') ? 'That passcode did not work. Try again.' : '');
+    return;
+  }
+  if (mode === 'starting') {
+    mode = 'local';
+    loadLocal();
+    drawAll();
+    setText(byId('sync-note'), 'Saved on this device only');
+  } else if (mode === 'shared') {
+    setText(byId('sync-note'), 'Offline. Changes may not save.');
+  }
+}
+
+function change(op) {
+  var items = op.list ? state[op.list] : null;
+  var i;
+  if (op.op === 'add') {
+    items.push({ id: tempId--, text: op.text, done: false });
+  } else if (op.op === 'toggle') {
+    for (i = 0; i < items.length; i++) { if (items[i].id === op.id) { items[i].done = op.done; } }
+  } else if (op.op === 'clear') {
+    var keep = [];
+    for (i = 0; i < items.length; i++) { if (!items[i].done) { keep.push(items[i]); } }
+    state[op.list] = keep;
+  } else if (op.op === 'memo') {
+    state.memo = op.text;
+  }
+  if (op.op !== 'memo') { drawAll(); }
+  if (mode === 'shared') {
+    api('POST', op, function (status, data) {
+      if (op.op === 'memo') { memoDirty = false; }
+      handleReply(status, data);
+    });
+  } else if (mode === 'local') {
+    if (op.op === 'memo') { memoDirty = false; }
+    saveLocal();
+  }
+}
+
+function wireList(name) {
   byId(name + '-form').onsubmit = function (ev) {
     if (ev && ev.preventDefault) { ev.preventDefault(); }
     var input = byId(name + '-text');
-    var text = input.value.replace(/^\s+|\s+$/g, '');
+    var text = input.value.replace(/^\s+|\s+$/g, '').substring(0, 200);
     if (text) {
-      items.push({ text: text, done: false });
-      save(storageKey, items);
       input.value = '';
-      draw();
-      list.scrollTop = list.scrollHeight;
+      change({ op: 'add', list: name, text: text });
+      byId(name).scrollTop = byId(name).scrollHeight;
     }
     return false;
   };
   byId(name + '-clear').onclick = function () {
-    var keep = [];
-    for (var i = 0; i < items.length; i++) { if (!items[i].done) { keep.push(items[i]); } }
-    items = keep;
-    save(storageKey, items);
-    draw();
+    change({ op: 'clear', list: name });
     if (this.blur) { this.blur(); }
   };
 }
-setupList('todo', 'fridge.jobs', CONFIG.starterJobs);
-setupList('shop', 'fridge.shop', []);
+wireList('todo');
+wireList('shop');
 
-/* Memo */
-var memo = byId('memo');
 var memoTimer = null;
-memo.value = load('fridge.memo', '');
 memo.oninput = function () {
+  memoDirty = true;
   if (memoTimer) { clearTimeout(memoTimer); }
-  memoTimer = setTimeout(function () { save('fridge.memo', memo.value); }, 600);
+  memoTimer = setTimeout(function () { change({ op: 'memo', text: memo.value.substring(0, 2000) }); }, 800);
 };
+
+byId('lock-form').onsubmit = function (ev) {
+  if (ev && ev.preventDefault) { ev.preventDefault(); }
+  var input = byId('lock-key');
+  if (input.value) {
+    save('fridge.key', input.value);
+    input.value = '';
+    setText(byId('lock-msg'), 'Checking.');
+    api('GET', null, handleReply);
+  }
+  return false;
+};
+
+function refreshLists() {
+  if (mode === 'locked' || memoDirty) { return; }
+  api('GET', null, handleReply);
+}
+refreshLists();
+setInterval(refreshLists, 30 * 1000);
 </script>
 </body>
 </html>
